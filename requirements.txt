@@ -1,0 +1,28 @@
+# Core API & config
+fastapi
+uvicorn
+python-dotenv
+pydantic>=2
+
+# Demo UI
+streamlit
+
+# LangGraph / LangChain / Gemini / LangSmith
+langgraph
+langgraph-checkpoint-postgres
+langchain
+langchain-core
+langchain-google-genai
+langsmith
+
+# Databases
+sqlalchemy>=2
+psycopg[binary,pool]>=3.1
+pymongo>=4.6
+
+# RAG (local vector retrieval)
+faiss-cpu
+numpy
+
+# Testing
+pytest

@@ -1,0 +1,34 @@
+[
+  {
+    "section": "Working Hours & Time Slots",
+    "content": "## Working Hours & Time Slots\nOur technicians operate Monday to Sunday from 9:00 AM to 6:00 PM in four fixed two-hour slots:\n- Morning: 09:00-11:00\n- Late Morning: 11:00-13:00\n- Afternoon: 14:00-16:00\n- Evening: 16:00-18:00\n\nWe do not offer open-ended arrival windows like \"sometime after lunch.\" Customers must pick one of the four fixed two-hour slots."
+  },
+  {
+    "section": "Inspection & Visit Charge",
+    "content": "## Inspection & Visit Charge\n- Standard doorstep inspection/visit fee: INR 299 (adjusted against the final bill if the repair is approved).\n- Express same-day visit surcharge (subject to slot availability): INR 199 extra."
+  },
+  {
+    "section": "Standard Service Price List (Labour + Listed Consumables Only)",
+    "content": "## Standard Service Price List (Labour + Listed Consumables Only)\n- AC basic cleaning / foam jet service: INR 499 per split AC, INR 399 per window AC.\n- AC gas top-up / full refill (R32 / R410A): INR 2,200 (after leak check).\n- Washing machine basic servicing / descaling: INR 449.\n- Washing machine drain pump cleaning (no part change): INR 399.\n- Refrigerator door gasket replacement (labour only): INR 350.\n- RO water purifier sediment + carbon filter replacement: INR 899.\n- Geyser thermostat check and basic servicing: INR 399.\n\n**Important pricing limitation:** Exact repair costs for hardware faults (such as PCB/motherboard failure, inverter compressor failure, motor rewinding, internal wiring damage, or unknown repair issues before inspection) are **not** covered in this price list. Do not guess or estimate those repair costs; tell the customer a technician or human support representative must inspect and quote the exact cost, and escalate to a human agent."
+  },
+  {
+    "section": "Warranty Policy",
+    "content": "## Warranty Policy\n- All standard services carry a 30-day service warranty on the work performed.\n- Replaced spare parts carry the manufacturer's standard warranty (90 days to 1 year depending on the part)."
+  },
+  {
+    "section": "Rescheduling & Cancellation Policy",
+    "content": "## Rescheduling & Cancellation Policy\n- Customers can confirm (press 1), cancel (press 2), or reschedule (press 3) during the confirmation call.\n- Free cancellation or rescheduling is allowed before the technician departs.\n- Freed slots are automatically offered to waiting-list customers."
+  },
+  {
+    "section": "Safety & Urgent Issues",
+    "content": "## Safety & Urgent Issues\nIf a customer reports a **burning smell, smoke, sparks, electric shock, or gas leak**:\n1. Advise them immediately to switch off and unplug the appliance from the main socket (if safe to do so) and keep children away.\n2. Do not schedule a routine visit automatically.\n3. Escalate immediately to a human emergency coordinator."
+  },
+  {
+    "section": "Do Not Call Policy",
+    "content": "## Do Not Call Policy\nIf a customer says \"Do not call me again\" or opts out of phone calls, mark their profile as Do Not Call immediately, stop automated calling, and confirm their preference politely."
+  },
+  {
+    "section": "Supported Appliances",
+    "content": "## Supported Appliances\nWe service Split/Window ACs, Washing Machines, Refrigerators, Microwaves, RO Water Purifiers, Geysers, and Dishwashers."
+  }
+]

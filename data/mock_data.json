@@ -1,0 +1,159 @@
+{
+  "time_slots": [
+    "09:00-11:00",
+    "11:00-13:00",
+    "14:00-16:00",
+    "16:00-18:00"
+  ],
+  "technicians": [
+    {
+      "name": "Rajesh Sharma",
+      "specialty": "AC & Cooling",
+      "phone": "+91-9000000101"
+    },
+    {
+      "name": "Vikram Patel",
+      "specialty": "Washing Machine & Refrigerator",
+      "phone": "+91-9000000102"
+    },
+    {
+      "name": "Amit Verma",
+      "specialty": "Microwave, RO & Kitchen Appliances",
+      "phone": "+91-9000000103"
+    }
+  ],
+  "visits": [
+    {
+      "customer_name": "Aarav Mehta",
+      "phone": "+91-9000000001",
+      "address": "Flat 302, Sunrise Residency, Indiranagar",
+      "landmark": "Near Indiranagar Metro Gate 2",
+      "time_slot": "09:00-11:00",
+      "appliance_type": "Split AC",
+      "notes": "Cooling is weak since yesterday"
+    },
+    {
+      "customer_name": "Priya Nair",
+      "phone": "+91-9000000002",
+      "address": "14, Palm Avenue, Koramangala 4th Block",
+      "landmark": "Opposite HDFC Bank ATM",
+      "time_slot": "09:00-11:00",
+      "appliance_type": "Washing Machine",
+      "notes": "Not draining water properly"
+    },
+    {
+      "customer_name": "Rohan Gupta",
+      "phone": "+91-9000000003",
+      "address": "B-12, Green Park Enclave, HSR Layout",
+      "landmark": "Behind City Pharmacy",
+      "time_slot": "09:00-11:00",
+      "appliance_type": "RO Water Purifier",
+      "notes": "Filter indicator blinking red"
+    },
+    {
+      "customer_name": "Sunita Devi",
+      "phone": "+91-9000000004",
+      "address": "22, Shanti Nagar, Whitefield",
+      "landmark": "Near Shiv Temple",
+      "time_slot": "11:00-13:00",
+      "appliance_type": "Refrigerator",
+      "notes": "Freezer forming thick ice"
+    },
+    {
+      "customer_name": "Karan Malhotra",
+      "phone": "+91-9000000005",
+      "address": "House 7, Lake View Colony, Hebbal",
+      "landmark": "Next to HP Petrol Pump",
+      "time_slot": "11:00-13:00",
+      "appliance_type": "Microwave",
+      "notes": "Turntable spins but not heating"
+    },
+    {
+      "customer_name": "Neha Joshi",
+      "phone": "+91-9000000006",
+      "address": "401, Maple Heights, Jayanagar",
+      "landmark": "Beside Central Mall",
+      "time_slot": "11:00-13:00",
+      "appliance_type": "Split AC",
+      "notes": "Water dripping from indoor unit"
+    },
+    {
+      "customer_name": "Deepak Yadav",
+      "phone": "+91-9000000007",
+      "address": "9/3, Patel Nagar, Marathahalli",
+      "landmark": "Near Big Bazaar Signal",
+      "time_slot": "14:00-16:00",
+      "appliance_type": "Washing Machine",
+      "notes": "Loud noise during spin cycle"
+    },
+    {
+      "customer_name": "Ananya Iyer",
+      "phone": "+91-9000000008",
+      "address": "505, Silver Oak Apartments, Electronic City",
+      "landmark": "Opposite Infosys Gate 1",
+      "time_slot": "14:00-16:00",
+      "appliance_type": "Refrigerator",
+      "notes": "Lower compartment not cooling"
+    },
+    {
+      "customer_name": "Suresh Reddy",
+      "phone": "+91-9000000009",
+      "address": "18, Rose Garden Road, Malleshwaram",
+      "landmark": "Behind Government School",
+      "time_slot": "16:00-18:00",
+      "appliance_type": "Geyser",
+      "notes": "Water not heating up"
+    },
+    {
+      "customer_name": "Kavita Singh",
+      "phone": "+91-9000000010",
+      "address": "C-204, Orchid Towers, Banashankari",
+      "landmark": "Near Metro Station Pillar 42",
+      "time_slot": "16:00-18:00",
+      "appliance_type": "Dishwasher",
+      "notes": "Error code E15 on display"
+    }
+  ],
+  "waiting_list": [
+    {
+      "customer_name": "Manish Tiwari",
+      "phone": "+91-9000000011",
+      "address": "101, Lotus Court, Indiranagar",
+      "landmark": "Near CMH Hospital",
+      "preferred_slot": "09:00-11:00",
+      "appliance_type": "Split AC",
+      "problem_summary": "AC not turning on at all",
+      "priority": 1
+    },
+    {
+      "customer_name": "Pooja Kulkarni",
+      "phone": "+91-9000000012",
+      "address": "33, Banyan Street, Koramangala",
+      "landmark": "Opposite Forum Mall",
+      "preferred_slot": "11:00-13:00",
+      "appliance_type": "Washing Machine",
+      "problem_summary": "Door lock stuck after wash",
+      "priority": 2
+    },
+    {
+      "customer_name": "Arjun Das",
+      "phone": "+91-9000000013",
+      "address": "7B, Oakwood Enclave, HSR Layout",
+      "landmark": "Near Agara Lake",
+      "preferred_slot": "14:00-16:00",
+      "appliance_type": "Microwave",
+      "problem_summary": "Sparking sound on start",
+      "priority": 3
+    },
+    {
+      "customer_name": "Meera Bansal",
+      "phone": "+91-9000000014",
+      "address": "210, Tulip Residency, Jayanagar",
+      "landmark": "Behind Reliance Fresh",
+      "preferred_slot": "16:00-18:00",
+      "appliance_type": "Refrigerator",
+      "problem_summary": "Compressor clicking continuously",
+      "priority": 4
+    }
+  ]
+}
