@@ -1,61 +1,118 @@
-# One-Page Integration Design: Plugging into an Existing Booking Platform
+# Integration Design Page: Plugging into an Existing Booking Platform
 
-This document describes how the **Appliance Repair Voice AI Agent** plugs into an existing home-services booking platform without modifying core dispatch software. *(Design only — no third-party integration code required.)*
+This one-page design explains how the **Appliance Repair Voice AI Agent** integrates with an existing home-services booking platform without replacing core dispatch software. *(Design specification for production integration — the current repository implements the orchestration, databases, RAG, CLI, Streamlit demo UI, and health endpoints.)*
 
-## Architecture & Event Flow
+> Related docs: [README.md](../README.md) | [Detailed Flow Diagram](flow_diagram.md)
+
+---
+
+## 1. Architecture & Event Flow
 
 ```mermaid
 flowchart LR
-    BP["Existing Booking Platform"] -->|POST /api/v1/campaigns/confirm| ORCH["Voice AI Orchestrator (LangGraph)"]
-    ORCH -->|Outbound Call API| TEL["Telephony Provider (Twilio / Exotel)"]
-    TEL -->|Webhook: DTMF / STT / Status| ORCH
-    ORCH -->|LLM & Embeddings| GEM["Google Gemini + FAISS RAG"]
-    ORCH -->|SQL Transactions| PG[("PostgreSQL (Bookings, Schedule, DNC)")]
-    ORCH -->|Document Writes| MG[("MongoDB (Transcripts, JSON, Logs)")]
-    ORCH -->|Traces| LS["LangSmith Observability"]
-    ORCH -->|POST /webhooks/visit-outcome| BP
-    ORCH -->|High-Priority Alert| HD["Human Support / Ops Queue"]
+    BP["Existing Booking Platform\n(CRM / Dispatch / Cron)"] -->|"POST /api/v1/campaigns/confirm"| ORCH["Voice AI Orchestrator\n(FastAPI + LangGraph)"]
+    ORCH -->|"Outbound Call API"| TEL["Telephony Provider\n(Twilio / Exotel)"]
+    TEL -->|"Webhook: DTMF / STT / Status"| ORCH
+    ORCH -->|"LLM & Embeddings"| GEM["Google Gemini\n+ FAISS RAG"]
+    ORCH -->|"SQL Transactions\n(UNIQUE tech+date+slot)"| PG[("PostgreSQL\nBookings, Schedule, DNC")]
+    ORCH -->|"Append-Only Docs"| MG[("MongoDB\nTranscripts, JSON, Logs")]
+    ORCH -->|"Traces & Latency"| LS["LangSmith\nObservability"]
+    ORCH -->|"POST /webhooks/visit-outcome"| BP
+    ORCH -->|"Failed Webhook Retry"| DLQ["Dead-Letter Queue\n(Replay Worker)"]
+    ORCH -->|"P1 / Normal Escalation"| HD["Human Support /\nOps Queue"]
 ```
 
-## 1. APIs (Platform ↔ Voice AI Service)
+---
 
-| Direction | Endpoint | Purpose | Key Payload |
-| --- | --- | --- | --- |
-| Platform → Agent | `POST /api/v1/campaigns/confirm` | Trigger next-day confirmation run (e.g., 6 PM cron) | `visit_date`, list of `visit_id`, `customer`, `slot`, `appliance` |
-| Platform → Agent | `POST /api/v1/calls/{visit_id}/simulate` | Trigger or replay a single visit confirmation | `keypad_input`, `customer_text` (or audio URL) |
-| Agent → Platform | `POST /api/v1/schedule/commit` | Commit confirmed/rescheduled/waitlist assignments | `visit_id`, `technician_id`, `slot`, `decision`, `reason` |
-| Ops UI → Agent | `GET /api/v1/escalations?status=pending` | Fetch urgent/unclear/unknown-FAQ cases for humans | Paginated escalation packets from MongoDB |
-| Ops UI → Agent | `PATCH /api/v1/escalations/{id}` | Mark human escalation resolved & trigger final slot update | `resolution`, `final_slot`, `operator_id` |
+## 2. API Contracts
 
-All requests use bearer/API-key auth (`X-API-Key`), `Idempotency-Key` headers (keyed by `visit_id + attempt_number`), and TLS.
+### Currently Implemented Endpoints (`backend/app.py`)
 
-## 2. Webhooks (Asynchronous Events)
-
-- **`telephony.dtmf_received`** — Keypad press (`1`, `2`, `3`, or invalid key like `7`). Verified via provider HMAC signature (`X-Twilio-Signature` / Exotel secret).
-- **`telephony.call_completed`** — Final call status (`completed`, `no_answer`, `busy`, `failed`) + recording/transcript URL.
-- **`voice.visit_outcome`** (Agent → Booking Platform) — Fired after `decision_agent` completes:
-  - `confirmed` / `cancelled_and_waitlist_filled` / `rescheduled` / `do_not_call` / `escalated_urgent` / `escalated_unclear` / `slot_full` / `escalated_unknown_faq`.
-- **`waitlist.slot_offered`** — Notifies platform to send SMS/WhatsApp confirmation to a promoted waiting-list customer.
-
-## 3. Database Mapping (Shared Ownership)
-
-| Store | Tables / Collections | Owned Data & Guarantees |
+| Method | Endpoint | Purpose |
 | --- | --- | --- |
-| **PostgreSQL** | `customers` (`do_not_call`), `technicians`, `visits`, `waiting_list`, `call_responses`, `final_schedule` | Transactional source of truth; `UNIQUE (technician_id, visit_date, time_slot)` prevents double-booking even under concurrent retries. |
-| **MongoDB** | `call_transcripts`, `extracted_details`, `decision_logs`, `human_escalations` | Flexible append-only audit trail, Hindi/English extracted JSON, decision explanations, and ops escalation queue. |
+| `GET` | `/health` | Reports app status, Gemini model/key presence, LangSmith config, and live PostgreSQL + MongoDB connectivity |
+| `GET` | `/graph/status` | Confirms the LangGraph `StateGraph` compiles cleanly and lists active nodes |
 
-## 4. Failure Handling & Resilience
+### Proposed Platform Integration Endpoints (`Platform ↔ Voice AI Service`)
 
-| Failure Scenario | Handling Strategy |
+| Direction | Endpoint | Purpose | Key Request / Response Fields |
+| --- | --- | --- | --- |
+| Platform → Agent | `POST /api/v1/campaigns/confirm` | Trigger next-day confirmation batch (e.g., 6:00 PM cron) | `visit_date`, `visits[]` (`visit_id`, `customer`, `phone`, `appliance`, `slot`) → `campaign_id`, `queued_count` |
+| Platform → Agent | `POST /api/v1/calls/{visit_id}/simulate` | Trigger or replay a single visit confirmation | `keypad_input`, `customer_text` (or audio URL), `attempt_number` → final `decision`, `reason`, `escalated_to_human` |
+| Agent → Platform | `POST /api/v1/schedule/commit` | Commit confirmed, rescheduled, or waitlist assignments | `visit_id`, `technician_id`, `visit_date`, `time_slot`, `source`, `decision`, `reason` |
+| Ops UI → Agent | `GET /api/v1/escalations?status=pending_review` | Fetch urgent/unclear/unknown-FAQ packets for human agents | Paginated list from MongoDB `human_escalations` sorted by `urgency`, `created_at` |
+| Ops UI → Agent | `PATCH /api/v1/escalations/{id}` | Resolve escalation & apply final scheduling action | `resolution`, `final_slot`, `technician_id`, `operator_id` |
+
+**Transport & Security:** TLS 1.2+, bearer/API-key auth (`X-API-Key` or OAuth2 service token), and `Idempotency-Key` headers formatted as `{visit_id}:{attempt_number}`.
+
+---
+
+## 3. Webhooks (Asynchronous Events)
+
+| Event Name | Direction | Verification & Payload Summary |
+| --- | --- | --- |
+| `telephony.dtmf_received` | Telephony → Agent | HMAC signature (`X-Twilio-Signature` / Exotel secret). Carries `CallSid`, `visit_id`, and DTMF digit (`1`, `2`, `3`, or invalid key such as `7`). |
+| `telephony.call_completed` | Telephony → Agent | Final status (`completed`, `no_answer`, `busy`, `failed`), duration, recording URL, and STT transcript (English/Hindi). |
+| `voice.visit_outcome` | Agent → Platform | Emitted after `decision_agent` finishes: `confirmed`, `cancelled_and_waitlist_filled`, `rescheduled`, `do_not_call`, `escalated_urgent`, `escalated_unclear`, `slot_full`, or `escalated_unknown_faq`. |
+| `waitlist.slot_offered` | Agent → Platform | Notifies the booking platform to send SMS/WhatsApp confirmation when a freed slot is auto-assigned from `waiting_list`. |
+
+---
+
+## 4. Database Ownership & Mapping
+
+| Store | Tables / Collections | Owned Data & Consistency Guarantees |
+| --- | --- | --- |
+| **PostgreSQL** *(Relational / Transactional)* | `customers` (`do_not_call`), `technicians`, `visits`, `waiting_list`, `call_responses`, `final_schedule` | Authoritative operational state with foreign keys and ACID transactions. Constraint `uq_tech_date_slot` — `UNIQUE (technician_id, visit_date, time_slot)` — prevents double-booking even under concurrent retries or duplicate webhooks. |
+| **MongoDB** *(Flexible / Append-Heavy)* | `call_transcripts`, `extracted_details`, `decision_logs`, `human_escalations` | Unstructured call transcripts, multilingual extracted JSON, human-readable decision audit trails, and ops escalation packets without rigid schema migrations. |
+| **LangGraph Checkpoints** | `PostgresSaver` tables *(fallback: `MemorySaver`)* | Persists per-thread graph execution state (`thread_id`) for traceability and future multi-turn pause/resume calls. |
+
+---
+
+## 5. Failure Handling, Safety & Resilience
+
+| Failure / Edge Case | Handling Strategy |
 | --- | --- |
-| **No answer / Busy / Timeout** | Log `no_answer` in `call_responses`; retry up to 2 times with exponential backoff (e.g., +30 min, +2 hr), then route to human follow-up without cancelling prematurely. |
-| **Duplicate webhook delivery** | Deduplicate via `Idempotency-Key` / provider `CallSid`; PostgreSQL `UNIQUE` constraint rejects any duplicate slot assignment. |
-| **LLM or RAG timeout / 5xx** | Retry once with backoff; deterministic safety & DNC regex guardrails still run; if LLM remains down, queue visit for human review instead of guessing. |
-| **Invalid or missing KB price** | Threshold check + grounded prompt return `found_in_kb=False` and route to `human_handoff` — never hallucinate pricing. |
-| **DB unavailable during call** | Wrap PostgreSQL writes in transactions; queue failed outbound platform webhooks to a Dead-Letter Queue (DLQ) with replay alert. |
-| **Urgent safety hazard (burning smell/smoke/shock)** | Immediate safety instruction to unplug appliance; bypass automated scheduling; push P1 alert to human emergency queue + SMS/Slack webhook. |
-| **Do Not Call (DNC)** | Persist `customers.do_not_call = true` before ending call; campaign scheduler filters out DNC rows before dialing. |
+| **No answer / Busy / Timeout** | Persist `no_answer` in `call_responses`; retry up to 2× with exponential backoff (+30 min, +2 hr), then escalate to human follow-up without cancelling the visit prematurely. |
+| **Duplicate webhook delivery** | Deduplicate using `Idempotency-Key` / provider `CallSid`; PostgreSQL `uq_tech_date_slot` rejects any duplicate technician slot write. |
+| **LLM or RAG timeout / 5xx** | Retry once with backoff; deterministic regex safety & DNC guardrails still execute. If Gemini remains unavailable, route the visit to `human_handoff` instead of guessing. |
+| **Unknown FAQ / missing price** | Similarity gate (`RAG_SIMILARITY_THRESHOLD=0.55`) + grounded `FaqAnswer` schema return `needs_human=true` and escalate — never hallucinate hardware repair prices. |
+| **PostgreSQL unavailable** | Transaction rollback guarantees no partial schedule updates; return non-2xx so upstream caller retries safely. |
+| **MongoDB unavailable** | `mongo_logger._safe_insert()` logs a warning without crashing scheduling; in production, buffer failed logs and outbound webhooks to a Dead-Letter Queue (DLQ) for replay. |
+| **Urgent safety hazard** | Burning smell, smoke, sparks, shock, or gas leak triggers immediate unplug/safety advice, halts auto-scheduling, and pushes a `urgency: "urgent"` P1 escalation packet to Ops. |
+| **Do Not Call (DNC)** | Immediately sets `customers.do_not_call = true` before ending the call; campaign scheduler filters out DNC records prior to dialing. |
 
-## 5. Human Escalation Handoff
+---
 
-Every escalated case writes a packet to MongoDB `human_escalations` containing `visit_id`, `customer_name`, `phone`, `urgency` (`urgent` / `normal`), `reason`, `extracted_json`, and `transcript_excerpt`, enabling a support agent to resolve the issue in seconds with full context.
+## 6. Human Escalation Handoff Packet
+
+Every escalated visit inserts a document matching `backend/services/mongo_logger.py` into MongoDB `human_escalations`:
+
+```json
+{
+  "created_at": "2026-12-28T15:50:12.345678+00:00",
+  "visit_id": 5,
+  "customer_name": "Example Customer",
+  "phone": "+91-98XXXXXXXX",
+  "reason": "Safety hazard keyword detected (burning/smoke/spark/shock/gas).",
+  "urgency": "urgent",
+  "escalated_to_human": true,
+  "status": "pending_review",
+  "transcript_excerpt": [
+    { "speaker": "customer", "text": "There is a burning smell from the microwave!" }
+  ],
+  "extracted_json": {
+    "intent": "urgent",
+    "is_urgent": true,
+    "language": "en"
+  }
+}
+```
+
+Support operators can query pending escalations directly from MongoDB (`{ status: "pending_review" }`) or via the proposed `GET /api/v1/escalations` endpoint, inspect the full conversation and extracted fields, and resolve the case without re-contacting the customer for already-provided details.
+
+---
+
+## 7. Observability & Rollout Plan
+
+- **Tracing:** Every LangGraph invocation and Gemini/RAG call is traced in LangSmith (`appliance-repair-voice-agent`), tracking latency, token usage, node transitions, and error traces.
+- **Shadow Mode Rollout:** (1) Run against cloned next-day bookings with outbound calls disabled → (2) Enable 10% pilot cohort with live Ops monitoring → (3) Full nightly campaign with DLQ alerting and daily DNC audit.

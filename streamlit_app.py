@@ -8,6 +8,7 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 from sqlalchemy import select
+from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.orm import joinedload
 
 from backend.cli import (
@@ -69,6 +70,10 @@ def _load_visits():
         ]
 
 
+def _is_missing_table_error(exc: Exception) -> bool:
+    return "does not exist" in str(exc).lower() or "undefinedtable" in str(exc).lower()
+
+
 tab_call, tab_sched, tab_batch, tab_tests, tab_rag, tab_mongo = st.tabs(
     [
         "Simulate Call",
@@ -85,10 +90,20 @@ with tab_call:
     if not pg_ok:
         st.info("Connect PostgreSQL in `.env` and click **Initialize / Seed DB** in the sidebar.")
     else:
-        visits = _load_visits()
-        if not visits:
+        visits = None
+        try:
+            visits = _load_visits()
+        except ProgrammingError as exc:
+            if _is_missing_table_error(exc):
+                st.warning(
+                    "Database tables are not initialized yet. Click **Initialize / Seed DB** "
+                    "in the sidebar (or run `python -m backend.cli init-db`)."
+                )
+            else:
+                st.error(str(exc))
+        if visits is not None and not visits:
             st.info("No visits found. Click **Initialize / Seed DB** in the sidebar.")
-        else:
+        elif visits:
             selected = st.selectbox(
                 "Select visit",
                 options=visits,
@@ -130,25 +145,34 @@ with tab_sched:
         st.info("Connect PostgreSQL in `.env` to inspect schedule.")
     else:
         tomorrow = get_tomorrow_date()
-        with session_scope() as session:
-            sched_rows = get_tomorrow_schedule_by_technician(session, tomorrow)
-            wait_rows = [
-                {
-                    "priority": w.priority,
-                    "customer": w.customer.name,
-                    "preferred_slot": w.preferred_slot,
-                    "appliance": w.appliance_type,
-                    "status": w.status,
-                }
-                for w in session.scalars(
-                    select(WaitingListEntry)
-                    .options(joinedload(WaitingListEntry.customer))
-                    .order_by(WaitingListEntry.priority)
-                ).all()
-            ]
-        st.dataframe(pd.DataFrame(sched_rows), use_container_width=True)
-        st.subheader("Waiting List")
-        st.dataframe(pd.DataFrame(wait_rows), use_container_width=True)
+        try:
+            with session_scope() as session:
+                sched_rows = get_tomorrow_schedule_by_technician(session, tomorrow)
+                wait_rows = [
+                    {
+                        "priority": w.priority,
+                        "customer": w.customer.name,
+                        "preferred_slot": w.preferred_slot,
+                        "appliance": w.appliance_type,
+                        "status": w.status,
+                    }
+                    for w in session.scalars(
+                        select(WaitingListEntry)
+                        .options(joinedload(WaitingListEntry.customer))
+                        .order_by(WaitingListEntry.priority)
+                    ).all()
+                ]
+            st.dataframe(pd.DataFrame(sched_rows), width="stretch")
+            st.subheader("Waiting List")
+            st.dataframe(pd.DataFrame(wait_rows), width="stretch")
+        except ProgrammingError as exc:
+            if _is_missing_table_error(exc):
+                st.warning(
+                    "Database tables are not initialized yet. Click **Initialize / Seed DB** "
+                    "in the sidebar (or run `python -m backend.cli init-db`)."
+                )
+            else:
+                st.error(str(exc))
 
 with tab_batch:
     st.subheader("Run Full 10-Visit Confirmation Batch")
@@ -171,7 +195,7 @@ with tab_batch:
                         "reason": r.get("reason"),
                     }
                 )
-            st.dataframe(pd.DataFrame(records), use_container_width=True)
+            st.dataframe(pd.DataFrame(records), width="stretch")
         except Exception as exc:
             st.error(str(exc))
 
@@ -196,7 +220,7 @@ with tab_tests:
                         "Reason": r.get("reason"),
                     }
                 )
-            st.dataframe(pd.DataFrame(results), use_container_width=True)
+            st.dataframe(pd.DataFrame(results), width="stretch")
         except Exception as exc:
             st.error(str(exc))
 
